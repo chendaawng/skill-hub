@@ -1,0 +1,18 @@
+app.py
+  h_96584103fc3385 18-36,362
+scripts/build-app.sh
+  h_96584103fc3385 37,45-48
+skillhub/scan.py
+  h_96584103fc3385 20,64-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8f5f09e832bab1597cd8b690f87aacc3522fad2c",
+  "prompts": {},
+  "humans": {
+    "h_96584103fc3385": {
+      "author": "chendaawng <363400043+chendaawng@users.noreply.github.com>"
+    }
+  }
+}
