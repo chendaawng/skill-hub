@@ -214,7 +214,6 @@ const fmtDate=ms=>{const d=new Date(ms); return `${String(d.getMonth()+1).padSta
 function matchesStatus(s){
   const t=lastOf(s.name);
   if(STATUS==='all') return true;
-  if(STATUS==='never') return t===0;
   if(STATUS==='stale10') return t>0 && (ST.now-t)>=10*DAY;
   if(STATUS==='stale30') return t>0 && (ST.now-t)>=30*DAY;
   return true;
@@ -261,13 +260,13 @@ function renderMain(){
     (FILTER==='all'||s.host===FILTER) &&
     matchesStatus(s) &&
     (!Q || (s.name+' '+s.description).toLowerCase().includes(Q.toLowerCase())));
-  const chips = [['all','全部'],['stale10','10 天未使用'],['stale30','30 天未使用'],['never','从未命中']]
+  const chips = [['all','全部'],['stale10','10 天未使用'],['stale30','30 天未使用']]
       .map(([k,label])=>`<button class="chip ${STATUS===k?'on':''}" onclick="setStatus('${k}')">${label}</button>`).join('');
   const main = document.getElementById('main');
   main.innerHTML = `
     <div class="chips">${chips}
       <span style="color:var(--dim);font-size:11px;align-self:center;margin-left:6px">
-        日志覆盖 ${ST.windowDays} 天 · "从未命中"= 查不到记录，不等于没用过
+        本机会话日志仅覆盖最近 ${ST.windowDays} 天
       </span></div>
     <div class="bar">
       <input id="q" placeholder="搜索 name / description" value="${esc(Q)}" style="width:280px"
