@@ -137,8 +137,13 @@ def _entry_info(host: str, host_name: str, path: Path, system: bool = False) -> 
         size = sum(p.stat().st_size for p in path.rglob("*") if p.is_file())
     except Exception:
         size = 0
+    try:
+        touched = max(skill_md.stat().st_mtime, path.stat().st_mtime)
+    except Exception:
+        touched = skill_md.stat().st_mtime
     return {
         "id": f"{host}:{path.name}",
+        "touched": int(touched * 1000),
         "host": host,
         "hostName": host_name,
         "name": meta.get("name") or path.name,

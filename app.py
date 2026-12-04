@@ -211,11 +211,16 @@ const DAY=86400000;
 const lastOf=n=>(ST.usage&&ST.usage[n]?ST.usage[n].last:0)||0;
 const ageDays=n=>{const t=lastOf(n); return t?Math.floor((ST.now-t)/DAY):null;};
 const fmtDate=ms=>{const d=new Date(ms); return `${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+function touchedAge(s){
+  if(!s.touched) return null;
+  return Math.floor((ST.now - s.touched)/DAY);
+}
 function matchesStatus(s){
-  const t=lastOf(s.name);
   if(STATUS==='all') return true;
-  if(STATUS==='stale10') return t>0 && (ST.now-t)>=10*DAY;
-  if(STATUS==='stale30') return t>0 && (ST.now-t)>=30*DAY;
+  const a=touchedAge(s);
+  if(a===null) return false;
+  if(STATUS==='old30') return a>=30;
+  if(STATUS==='old90') return a>=90;
   return true;
 }
 const HOST_COLOR={dsh:'#4f8cff',claude:'#c084fc',codex:'#35c98a',agents:'#f0a43c',antigravity:'#4fd1c5',cursor:'#a3b8cc'};
@@ -260,13 +265,13 @@ function renderMain(){
     (FILTER==='all'||s.host===FILTER) &&
     matchesStatus(s) &&
     (!Q || (s.name+' '+s.description).toLowerCase().includes(Q.toLowerCase())));
-  const chips = [['all','全部'],['stale10','10 天未使用'],['stale30','30 天未使用']]
+  const chips = [['all','全部'],['old30','30 天没改动'],['old90','90 天没改动']]
       .map(([k,label])=>`<button class="chip ${STATUS===k?'on':''}" onclick="setStatus('${k}')">${label}</button>`).join('');
   const main = document.getElementById('main');
   main.innerHTML = `
     <div class="chips">${chips}
       <span style="color:var(--dim);font-size:11px;align-self:center;margin-left:6px">
-        本机会话日志仅覆盖最近 ${ST.windowDays} 天
+        "没改动" = 文件夹最后修改时间，不等于没用过
       </span></div>
     <div class="bar">
       <input id="q" placeholder="搜索 name / description" value="${esc(Q)}" style="width:280px"
@@ -323,6 +328,10 @@ function card(s){
     ? `<div class="last"><i class="dot" style="background:${age>30?'#f0a43c':(age>10?'#8b94a7':'#35c98a')}"></i>
          最后命中 ${fmtDate(t)}（${age} 天前）${(ST.usage[s.name]||{}).count?`· ${ST.usage[s.name].count} 次`:''}</div>`
     : `<div class="last"><i class="dot" style="background:#3a4152"></i>无使用记录</div>`;
+  const ta = touchedAge(s);
+  const touchLine = ta===null ? '' :
+    `<div class="last"><i class="dot" style="background:${ta>=90?'#ef5b6b':(ta>=30?'#f0a43c':'#3a4152')}"></i>
+       最后修改 ${ta===0?'今天':ta+' 天前'}</div>`;
   const sel = SEL.has(s.id);
   return `<div class="card ${sel?'sel':''}" id="card-${s.id}">
     <div class="top">
@@ -336,6 +345,7 @@ function card(s){
     </div>
     <div class="desc">${esc(s.description)||'<i>无描述</i>'}</div>
     ${lastLine}
+    ${touchLine}
     <div class="acts">
       <button class="sm" onclick="detail('${s.id}')">详情</button>
       <select id="sel-${s.id}" class="sm" style="padding:4px 6px;font-size:12px">${opts}</select>
@@ -463,7 +473,7 @@ def main() -> None:
         ids = ",".join(f'"{i.strip()}"' for i in pre.split(",") if i.strip())
         html = html.replace("let STATUS='all', SEL=new Set();", f"let STATUS='all', SEL=new Set([{ids}]);", 1)
     start_status = os.environ.get("SKILLHUB_STATUS")
-    if start_status in ("all", "stale10", "stale30", "never"):
+    if start_status in ("all", "old30", "old90"):
         html = html.replace("STATUS='all'", f"STATUS='{start_status}'", 1)
     start_filter = os.environ.get("SKILLHUB_FILTER")
     if start_filter:
