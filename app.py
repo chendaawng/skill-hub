@@ -173,6 +173,9 @@ HTML = r"""<!doctype html>
   .chip.on{background:#20304a;border-color:#2f4a6e;color:#cfe0ff}
   .chk{width:15px;height:15px;accent-color:var(--accent);cursor:pointer;flex-shrink:0}
   .card.sel{border-color:#3d6fbf;background:#161d29}
+  .card.sys{opacity:.55;filter:grayscale(.35)}
+  .card.sys:hover{opacity:.8}
+  .sysnote{font-size:11px;color:var(--dim);margin-top:2px}
   .last{font-size:11px;color:var(--dim);display:flex;align-items:center;gap:5px;margin-top:2px}
   .dot{width:6px;height:6px;border-radius:50%;display:inline-block}
   .bulk{position:fixed;left:0;right:0;bottom:0;background:#141a24;border-top:1px solid var(--line);
@@ -333,7 +336,7 @@ function card(s){
     `<div class="last"><i class="dot" style="background:${ta>=90?'#ef5b6b':(ta>=30?'#f0a43c':'#3a4152')}"></i>
        最后修改 ${ta===0?'今天':ta+' 天前'}</div>`;
   const sel = SEL.has(s.id);
-  return `<div class="card ${sel?'sel':''}" id="card-${s.id}">
+  return `<div class="card ${sel?'sel':''} ${s.isSystem?'sys':''}" id="card-${s.id}">
     <div class="top">
       <input type="checkbox" class="chk" ${s.isSystem?'disabled title="内置 skill 不可删"':''}
              ${sel?'checked':''} onchange="toggleSel('${s.id}',this.checked)">
@@ -346,12 +349,15 @@ function card(s){
     <div class="desc">${esc(s.description)||'<i>无描述</i>'}</div>
     ${lastLine}
     ${touchLine}
+    ${s.isSystem?'<div class="sysnote">内置 skill · 随宿主一起更新，只能看，不能禁用或删除</div>':''}
     <div class="acts">
       <button class="sm" onclick="detail('${s.id}')">详情</button>
       <select id="sel-${s.id}" class="sm" style="padding:4px 6px;font-size:12px">${opts}</select>
       ${copyBtn}
-      ${selfW?`<button class="sm" onclick="disable('${s.id}')">禁用</button>`:dis(true,'禁用')}
-      ${selfW?`<button class="sm" onclick="remove('${s.id}')" style="color:#ef5b6b">删除</button>`:dis(true,'删除')}
+      ${s.isSystem?'<button class="sm" disabled title="内置 skill 不可禁用">禁用</button>'
+                 :(selfW?`<button class="sm" onclick="disable('${s.id}')">禁用</button>`:dis(true,'禁用'))}
+      ${s.isSystem?'<button class="sm" disabled title="内置 skill 不可删除">删除</button>'
+                 :(selfW?`<button class="sm" onclick="remove('${s.id}')" style="color:#ef5b6b">删除</button>`:dis(true,'删除'))}
     </div></div>`;
 }
 
