@@ -29,7 +29,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
 <dict>
     <key>CFBundleName</key><string>Skill Hub</string>
     <key>CFBundleDisplayName</key><string>Skill Hub</string>
-    <key>CFBundleIdentifier</key><string>io.github.skillhub.gui</string>
+    <key>CFBundleIdentifier</key><string>io.github.skillhub.app</string>
     <key>CFBundleVersion</key><string>0.1</string>
     <key>CFBundleShortVersionString</key><string>0.1</string>
     <key>CFBundlePackageType</key><string>APPL</string>
