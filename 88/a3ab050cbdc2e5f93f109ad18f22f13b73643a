@@ -1,0 +1,18 @@
+README.md
+  h_96584103fc3385 73-74,79-81,83
+app.py
+  h_96584103fc3385 214-217,220-223,268,274,331-334,348,476
+skillhub/scan.py
+  h_96584103fc3385 140-143,146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "88a3ab050cbdc2e5f93f109ad18f22f13b73643a",
+  "prompts": {},
+  "humans": {
+    "h_96584103fc3385": {
+      "author": "chendaawng <363400043+chendaawng@users.noreply.github.com>"
+    }
+  }
+}
