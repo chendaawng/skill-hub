@@ -16,6 +16,8 @@ DEFAULT_HOSTS = [
     ("claude", "Claude Code", HOME / ".claude/skills"),
     ("codex", "Codex", HOME / ".codex/skills"),
     ("agents", "共享目录", HOME / ".agents/skills"),
+    ("antigravity", "Antigravity", HOME / ".gemini/config/skills"),
+    ("cursor", "Cursor", HOME / ".cursor/skills"),
 ]
 
 CONFIG_PATH = HOME / ".skillhub" / "config.json"

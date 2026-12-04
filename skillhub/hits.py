@@ -201,8 +201,45 @@ def _iso_ms(s: str | None) -> int:
         return 0
 
 
-def all_hits(days: int | None = None) -> list[dict]:
-    hits = hits_dsh() + hits_claude() + hits_codex()
+def hits_antigravity() -> list[dict]:
+    """Antigravity 的会话存在 ~/.gemini/antigravity/conversations（本地暂无数据，未实测）。
+
+    判定方式：记录里出现 skills/<name>/SKILL.md，或名为 skill 的工具调用。
+    """
+    hits = []
+    roots = [
+        os.path.expanduser("~/.gemini/antigravity/conversations"),
+        os.path.expanduser("~/.gemini/antigravity/brain"),
+    ]
+    pat = re.compile(r"skills/([^/\"\'\s]+)/SKILL\.md")
+    for root in roots:
+        if not os.path.isdir(root):
+            continue
+        for path in _recent(os.path.join(root, "**", "*"), n=MAX_FILES):
+            if not path.is_file():
+                continue
+            if path.suffix not in (".json", ".jsonl", ".txt", ".pb", ""):
+                continue
+            for line in _read_jsonl(path, need="skill"):
+                m = pat.search(line)
+                if not m:
+                    continue
+                hits.append({
+                    "host": "antigravity",
+                    "hostName": "Antigravity",
+                    "skill": m.group(1),
+                    "time": 0,
+                    "session": path.stem[:8],
+                    "event": "读取 SKILL.md",
+                    "exact": False,
+                })
+    return hits
+
+
+def all_hits(days: int | None = None, host: str | None = None) -> list[dict]:
+    hits = hits_dsh() + hits_claude() + hits_codex() + hits_antigravity()
+    if host and host != "all":
+        hits = [h for h in hits if h["host"] == host]
     if days:
         import time
 

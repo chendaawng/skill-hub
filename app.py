@@ -31,8 +31,8 @@ class Api:
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": str(e)}
 
-    def hits(self, days: int = 0):
-        hs = hits_mod.all_hits(days or None)
+    def hits(self, days: int = 0, host: str = "all"):
+        hs = hits_mod.all_hits(days or None, host)
         return {"ok": True, "hits": hs[:200], "stats": hits_mod.stats(hs), "count": len(hs)}
 
     # ---------- 写操作 ----------
@@ -160,7 +160,7 @@ HTML = r"""<!doctype html>
 <div class="toast" id="toast"></div>
 <script>
 let ST={skills:[],hosts:[],disabled:[]}, FILTER='all', Q='', TAB='skills', HITS=null;
-const HOST_COLOR={dsh:'#4f8cff',claude:'#c084fc',codex:'#35c98a',agents:'#f0a43c'};
+const HOST_COLOR={dsh:'#4f8cff',claude:'#c084fc',codex:'#35c98a',agents:'#f0a43c',antigravity:'#4fd1c5',cursor:'#a3b8cc'};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 function toast(msg, bad){ const t=document.getElementById('toast');
@@ -193,7 +193,7 @@ function renderSide(){
 }
 
 function hostOf(id){ return ST.hosts.find(h=>h.id===id) || {writable:false, exists:false}; }
-function setFilter(f){ FILTER=f; renderSide(); renderMain(); }
+function setFilter(f){ FILTER=f; HITS=null; renderSide(); renderMain(); }
 
 function renderMain(){
   if(TAB==='hits') return renderHits();
@@ -268,7 +268,7 @@ async function remove(id){ if(!confirm('删除到回收站？可从 ~/.skillhub/
 async function renderHits(){
   const main=document.getElementById('main');
   if(!HITS){ main.innerHTML='<div class="empty">统计中…</div>';
-    HITS = await window.pywebview.api.hits(0); }
+    HITS = await window.pywebview.api.hits(0, FILTER); }
   if(!HITS.ok) return main.innerHTML='<div class="empty">读取失败</div>';
   const s=HITS.stats;
   const rows = Object.entries(s.bySkill).map(([k,v])=>`<tr><td>${esc(k)}</td><td style="text-align:right">${v}</td></tr>`).join('');
@@ -280,7 +280,7 @@ async function renderHits(){
       <td style="width:26px;text-align:center" title="${h.exact?'精确命中':'推测命中'}"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${h.exact?'#35c98a':'#f0a43c'}"></i></td></tr>`).join('');
   main.innerHTML = `
     <div class="kpis">
-      <div class="kpi"><div class="v">${s.total}</div><div class="k">命中总数</div></div>
+      <div class="kpi"><div class="v">${s.total}</div><div class="k">命中总数${FILTER==='all'?'':'（'+ (ST.hosts.find(h=>h.id===FILTER)?.name||FILTER) +'）'}</div></div>
       <div class="kpi"><div class="v">${Object.keys(s.bySkill).length}</div><div class="k">涉及 skill</div></div>
       <div class="kpi"><div class="v">${s.sessions}</div><div class="k">会话数</div></div>
       <div class="kpi"><div class="v">${Object.keys(s.byDay).length}</div><div class="k">活跃天数</div></div>
@@ -346,10 +346,12 @@ def main() -> None:
 
     start_tab = os.environ.get("SKILLHUB_TAB")
     if start_tab in ("hits", "new"):
-        html = html.replace("let ST={skills:[],hosts:[],disabled:[]}, FILTER='all', Q='', TAB='skills'",
-                            "let ST={skills:[],hosts:[],disabled:[]}, FILTER='all', Q='', TAB='" + start_tab + "'")
-        html = html.replace('<button class="tab on" id="t-skills"', f'<button class="tab" id="t-skills"')
+        html = html.replace("TAB='skills'", f"TAB='{start_tab}'", 1)
+        html = html.replace('<button class="tab on" id="t-skills"', '<button class="tab" id="t-skills"')
         html = html.replace(f'<button class="tab" id="t-{start_tab}"', f'<button class="tab on" id="t-{start_tab}"')
+    start_filter = os.environ.get("SKILLHUB_FILTER")
+    if start_filter:
+        html = html.replace("FILTER='all'", f"FILTER='{start_filter}'", 1)
 
     webview.create_window(
         "Skill Hub",

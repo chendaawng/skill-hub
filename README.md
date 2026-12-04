@@ -12,6 +12,8 @@
 | Claude Code | `~/.claude/skills` |
 | Codex | `~/.codex/skills`（含 `.system` 内置） |
 | 共享目录 | `~/.agents/skills` |
+| Antigravity | `~/.gemini/config/skills` |
+| Cursor | `~/.cursor/skills` |
 
 扫描全部基于 `SKILL.md` + YAML front matter，所以新增宿主只要加一行配置。
 
@@ -38,6 +40,9 @@
 | DSH | `tool/call`，`name == "skill"` | 精确 |
 | Claude Code | `tool_use`，`name == "Skill"` | 精确 |
 | Codex | 工具调用里读取了 `skills/<name>/SKILL.md` | 推测 |
+| Antigravity | 会话记录里读取了 SKILL.md（本地无会话数据，**未实测**） | 推测 |
+
+命中页会跟随左侧选中的宿主过滤：选「全部」看所有，选某个宿主只看它。
 
 ## 新增 / 导入
 
