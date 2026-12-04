@@ -82,7 +82,7 @@
 ## 安装
 
 ```bash
-git clone https://github.com/<you>/skill-hub.git
+git clone https://github.com/chendaawng/skill-hub.git
 cd skill-hub
 python3 -m venv .venv
 ./.venv/bin/pip install -r requirements.txt
