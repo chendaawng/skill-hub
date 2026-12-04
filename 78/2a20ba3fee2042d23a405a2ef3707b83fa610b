@@ -1,0 +1,14 @@
+README.md
+  h_96584103fc3385 7-36,112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "782a20ba3fee2042d23a405a2ef3707b83fa610b",
+  "prompts": {},
+  "humans": {
+    "h_96584103fc3385": {
+      "author": "chendaawng <363400043+chendaawng@users.noreply.github.com>"
+    }
+  }
+}
