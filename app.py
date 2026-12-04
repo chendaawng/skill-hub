@@ -119,7 +119,7 @@ HTML = r"""<!doctype html>
   .empty{color:var(--dim);text-align:center;padding:60px 0}
   table{width:100%;border-collapse:collapse;font-size:12.5px}
   th{text-align:left;color:var(--dim);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line)}
-  td{padding:5px 8px;border-bottom:1px solid #1c212b}
+  td{padding:5px 8px;border-bottom:1px solid #1c212b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
   .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
   .kpi .v{font-size:19px;font-weight:600}
@@ -177,8 +177,10 @@ function renderSide(){
   const rows = [`<div class="item ${FILTER==='all'?'on':''}" onclick="setFilter('all')"><span>全部</span><span class="n">${total}</span></div>`];
   for(const h of ST.hosts){
     const c = ST.skills.filter(s=>s.host===h.id).length;
+    const tag = !h.exists ? '<span class="badge" style="background:#33222a;color:#ef8fa0;margin-left:6px">未安装</span>'
+              : (!h.writable ? '<span class="badge" style="background:#3a2a1a;color:#e7b47a;margin-left:6px">只读</span>' : '');
     rows.push(`<div class="item ${FILTER===h.id?'on':''}" onclick="setFilter('${h.id}')">
-      <span><i style="display:inline-block;width:7px;height:7px;border-radius:2px;background:${HOST_COLOR[h.id]||'#666'};margin-right:6px"></i>${esc(h.name)}</span>
+      <span><i style="display:inline-block;width:7px;height:7px;border-radius:2px;background:${HOST_COLOR[h.id]||'#666'};margin-right:6px"></i>${esc(h.name)}${tag}</span>
       <span class="n">${c}</span></div>`);
   }
   let html = `<div class="h">宿主</div>` + rows.join('');
@@ -190,6 +192,7 @@ function renderSide(){
   document.getElementById('side').innerHTML = html;
 }
 
+function hostOf(id){ return ST.hosts.find(h=>h.id===id) || {writable:false, exists:false}; }
 function setFilter(f){ FILTER=f; renderSide(); renderMain(); }
 
 function renderMain(){
@@ -209,8 +212,13 @@ function renderMain(){
 }
 
 function card(s){
-  const others = ST.hosts.filter(h=>h.id!==s.host);
+  const others = ST.hosts.filter(h=>h.id!==s.host && h.writable);
   const opts = others.map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');
+  const selfW = hostOf(s.host).writable;
+  const dis = (cond, label) => cond ? `<button class="sm" disabled title="该宿主不可写">${label}</button>` : '';
+  const copyBtn = others.length
+      ? `<button class="sm" onclick="copyTo('${s.id}')">复制到</button>`
+      : `<button class="sm" disabled title="没有其他可写宿主">复制到</button>`;
   return `<div class="card">
     <div class="top">
       <i style="width:7px;height:7px;border-radius:2px;background:${HOST_COLOR[s.host]||'#666'}"></i>
@@ -223,9 +231,9 @@ function card(s){
     <div class="acts">
       <button class="sm" onclick="detail('${s.id}')">详情</button>
       <select id="sel-${s.id}" class="sm" style="padding:4px 6px;font-size:12px">${opts}</select>
-      <button class="sm" onclick="copyTo('${s.id}')">复制到</button>
-      <button class="sm" onclick="disable('${s.id}')">禁用</button>
-      <button class="sm" onclick="remove('${s.id}')" style="color:#ef5b6b">删除</button>
+      ${copyBtn}
+      ${selfW?`<button class="sm" onclick="disable('${s.id}')">禁用</button>`:dis(true,'禁用')}
+      ${selfW?`<button class="sm" onclick="remove('${s.id}')" style="color:#ef5b6b">删除</button>`:dis(true,'删除')}
     </div></div>`;
 }
 
@@ -265,10 +273,11 @@ async function renderHits(){
   const s=HITS.stats;
   const rows = Object.entries(s.bySkill).map(([k,v])=>`<tr><td>${esc(k)}</td><td style="text-align:right">${v}</td></tr>`).join('');
   const list = HITS.hits.slice(0,80).map(h=>`<tr>
-      <td style="width:70px;color:var(--dim)">${esc(h.hostName)}</td>
-      <td style="width:56px"><span class="badge" style="background:${h.exact?'#173a2c':'#3a2a1a'};color:${h.exact?'#5ee0a8':'#e7b47a'}">${h.exact?'精确':'推测'}</span></td>
+      <td style="width:104px;color:var(--dim)">${esc(h.timeText||'')}</td>
+      <td style="width:64px">${esc(h.hostName)}</td>
       <td>${esc(h.skill)}</td>
-      <td style="color:var(--dim)">${esc(h.session)}</td></tr>`).join('');
+      <td style="color:var(--dim)">${esc(h.event||'')}</td>
+      <td style="width:26px;text-align:center" title="${h.exact?'精确命中':'推测命中'}"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${h.exact?'#35c98a':'#f0a43c'}"></i></td></tr>`).join('');
   main.innerHTML = `
     <div class="kpis">
       <div class="kpi"><div class="v">${s.total}</div><div class="k">命中总数</div></div>
@@ -276,16 +285,17 @@ async function renderHits(){
       <div class="kpi"><div class="v">${s.sessions}</div><div class="k">会话数</div></div>
       <div class="kpi"><div class="v">${Object.keys(s.byDay).length}</div><div class="k">活跃天数</div></div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div style="display:grid;grid-template-columns:0.9fr 1.6fr;gap:12px">
       <div class="card" style="gap:2px"><div style="font-size:12px;color:var(--dim);margin-bottom:6px">按 skill</div>
         <table><tbody>${rows||'<tr><td style="color:var(--dim)">无</td></tr>'}</tbody></table></div>
-      <div class="card" style="gap:2px"><div style="font-size:12px;color:var(--dim);margin-bottom:6px">最近命中</div>
+      <div class="card" style="gap:2px"><div style="font-size:12px;color:var(--dim);margin-bottom:6px">最近命中事件</div>
         <table><tbody>${list||'<tr><td style="color:var(--dim)">无</td></tr>'}</tbody></table></div>
     </div>`;
 }
 
 function renderNew(){
-  const opts = ST.hosts.map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');
+  const opts = ST.hosts.filter(h=>h.writable).map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('')
+             || '<option value="">没有可写宿主</option>';
   document.getElementById('main').innerHTML = `
     <div class="card" style="max-width:620px">
       <div style="font-size:13px;color:var(--dim);margin-bottom:8px">新建 skill</div>

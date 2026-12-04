@@ -113,6 +113,7 @@ def hits_dsh() -> list[dict]:
                 "skill": args.get("name") or "?",
                 "time": ev.get("time", 0),
                 "session": path.parent.name.replace("session-", "")[:8],
+                "event": "调用 skill 工具",
                 "exact": True,
             })
     return hits
@@ -142,6 +143,7 @@ def hits_claude() -> list[dict]:
                     "skill": inp.get("skill") or inp.get("command") or "?",
                     "time": _iso_ms(ev.get("timestamp")),
                     "session": (ev.get("sessionId") or path.parent.name)[:8],
+                    "event": "调用 Skill 工具",
                     "exact": True,
                 })
     return hits
@@ -182,6 +184,7 @@ def hits_codex() -> list[dict]:
                 "skill": m.group(1),
                 "time": _iso_ms(ev.get("timestamp")),
                 "session": path.stem[-8:],
+                "event": "读取 SKILL.md",
                 "exact": False,
             })
     return hits
@@ -206,7 +209,17 @@ def all_hits(days: int | None = None) -> list[dict]:
         cutoff = (time.time() - days * 86400) * 1000
         hits = [h for h in hits if h["time"] >= cutoff]
     hits.sort(key=lambda h: h["time"], reverse=True)
+    for h in hits:
+        h["timeText"] = _fmt(h["time"])
     return hits
+
+
+def _fmt(ms: int) -> str:
+    import datetime as dt
+
+    if not ms:
+        return "时间未知"
+    return dt.datetime.fromtimestamp(ms / 1000).strftime("%m-%d %H:%M")
 
 
 def stats(hits: list[dict]) -> dict:

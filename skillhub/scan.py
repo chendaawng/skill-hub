@@ -10,13 +10,60 @@ from pathlib import Path
 
 HOME = Path.home()
 
-# host id, display name, directory, writable
-HOSTS = [
-    ("dsh", "DeepSeek Harness", HOME / ".dsh/skills", True),
-    ("claude", "Claude Code", HOME / ".claude/skills", True),
-    ("codex", "Codex", HOME / ".codex/skills", True),
-    ("agents", "共享目录", HOME / ".agents/skills", True),
+# 默认宿主：id, 显示名, 目录, 是否可写
+DEFAULT_HOSTS = [
+    ("dsh", "DeepSeek Harness", HOME / ".dsh/skills"),
+    ("claude", "Claude Code", HOME / ".claude/skills"),
+    ("codex", "Codex", HOME / ".codex/skills"),
+    ("agents", "共享目录", HOME / ".agents/skills"),
 ]
+
+CONFIG_PATH = HOME / ".skillhub" / "config.json"
+
+
+def load_config() -> dict:
+    """读取 ~/.skillhub/config.json，允许自定义宿主路径。"""
+    try:
+        return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def effective_hosts() -> list[tuple[str, str, Path]]:
+    """合并默认宿主 + 配置文件 + 环境变量。
+
+    config.json 形如：{"hosts": [{"id":"dsh","name":"DSH","path":"/custom/skills"}]}
+    环境变量 SKILLHUB_HOSTS 可传同样的 JSON（优先于配置文件）。
+    """
+    hosts = [(h, n, p) for h, n, p in DEFAULT_HOSTS]
+    cfg = {}
+    raw_env = os.environ.get("SKILLHUB_HOSTS")
+    if raw_env:
+        try:
+            cfg = {"hosts": json.loads(raw_env)}
+        except Exception:
+            cfg = {}
+    else:
+        cfg = load_config()
+
+    for entry in cfg.get("hosts") or []:
+        hid = entry.get("id")
+        path = entry.get("path")
+        if not hid or not path:
+            continue
+        name = entry.get("name") or hid
+        path = Path(os.path.expanduser(path))
+        for i, (h, _n, _p) in enumerate(hosts):
+            if h == hid:
+                hosts[i] = (hid, name, path)
+                break
+        else:
+            hosts.append((hid, name, path))
+    return hosts
+
+
+# 兼容旧代码：默认列表（测试里会被替换）
+HOSTS = [(h, n, p, True) for h, n, p in DEFAULT_HOSTS]
 
 REQUIRED = ("name", "description")
 
@@ -135,7 +182,7 @@ def scan_host(host: str, host_name: str, root: Path) -> list[dict]:
 def scan_all() -> list[dict]:
     seen: set[str] = set()
     result: list[dict] = []
-    for host, host_name, root, _w in HOSTS:
+    for host, host_name, root in effective_hosts():
         for item in scan_host(host, host_name, root):
             if item["id"] in seen:
                 continue
@@ -151,16 +198,18 @@ def scan_all() -> list[dict]:
 
 
 def hosts_summary() -> list[dict]:
-    return [
-        {
+    out = []
+    for h, n, p in effective_hosts():
+        exists = p.exists()
+        out.append({
             "id": h,
             "name": n,
             "path": str(p),
-            "exists": p.exists(),
+            "exists": exists,
+            "writable": os.access(p, os.W_OK) if exists else False,
             "count": len(scan_host(h, n, p)),
-        }
-        for h, n, p, _w in HOSTS
-    ]
+        })
+    return out
 
 
 if __name__ == "__main__":

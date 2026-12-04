@@ -38,10 +38,22 @@ user-invocable: true
 
 
 def host_root(host: str) -> Path:
-    for h, _n, p, _w in scan.HOSTS:
+    for h, _n, p in scan.effective_hosts():
         if h == host:
             return p
     raise KeyError(f"未知宿主：{host}")
+
+
+def _check_writable(path: Path) -> None:
+    """目录不存在或不可写时给出可操作的提示。"""
+    if not path.exists():
+        raise PermissionError(f"目录不存在：{path}")
+    if not os.access(path, os.W_OK):
+        raise PermissionError(
+            f"没有写权限：{path}\n"
+            f"可能原因：目录属于其他用户、被系统保护，或在公司策略下只读。\n"
+            f"处理：用有权限的账号运行，或给它 chmod u+w，或改用「共享目录」宿主。"
+        )
 
 
 def _find(skill_id: str) -> dict:
@@ -65,7 +77,7 @@ def copy_skill(skill_id: str, target_host: str, mode: str = "copy", overwrite: b
     """
     src = _find(skill_id)
     root = host_root(target_host)
-    root.mkdir(parents=True, exist_ok=True)
+    _check_writable(root)
     dest = root / src["dirName"]
 
     if dest.exists() or dest.is_symlink():
@@ -93,7 +105,7 @@ def set_enabled(skill_id: str, enabled: bool) -> dict:
             raise KeyError(f"禁用列表里没有：{skill_id}")
         stash = Path(entry["stash"])
         src = host_root(entry["host"]) / entry["dirName"]
-        src.parent.mkdir(parents=True, exist_ok=True)
+        _check_writable(src.parent)
         if src.exists() or src.is_symlink():
             raise FileExistsError(f"目标位置已被占用：{src}")
         shutil.move(str(stash), str(src))
@@ -101,6 +113,8 @@ def set_enabled(skill_id: str, enabled: bool) -> dict:
 
     item = _find(skill_id)
     src = Path(item["path"])
+    _check_writable(src.parent)
+    _check_writable(DISABLED_DIR if DISABLED_DIR.exists() else DISABLED_DIR.parent)
     stash = DISABLED_DIR / item["host"] / item["dirName"]
     if not src.exists() and not src.is_symlink():
         raise FileNotFoundError(f"找不到：{src}")
@@ -149,6 +163,7 @@ def create_skill(host: str, name: str, description: str, body: str | None = None
     if not name or "/" in name or name.startswith("."):
         raise ValueError("名字不合法")
     root = host_root(host)
+    _check_writable(root)
     dest = root / name
     if dest.exists():
         raise FileExistsError(f"已存在：{dest}")
@@ -178,6 +193,7 @@ def import_from_path(src_path: str, target_host: str, mode: str = "copy") -> dic
     if not (src / "SKILL.md").exists():
         raise FileNotFoundError(f"{src} 下没有 SKILL.md")
     root = host_root(target_host)
+    _check_writable(root)
     dest = _unique_dest(root, src.name)
     if mode == "link":
         os.symlink(str(src.resolve()), dest)

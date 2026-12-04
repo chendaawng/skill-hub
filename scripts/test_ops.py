@@ -15,7 +15,7 @@ b = tmp / "hostB"
 a.mkdir()
 b.mkdir()
 
-scan.HOSTS = [("a", "Host A", a, True), ("b", "Host B", b, True)]
+scan.effective_hosts = lambda: [("a", "Host A", a), ("b", "Host B", b)]
 ops.DISABLED_DIR = tmp / "disabled"
 ops.TRASH_DIR = tmp / "trash"
 
