@@ -217,11 +217,11 @@ function touchedAge(s){
 }
 function matchesStatus(s){
   if(STATUS==='all') return true;
-  const a=touchedAge(s);
-  if(a===null) return false;
-  if(STATUS==='old30') return a>=30;
-  if(STATUS==='old90') return a>=90;
-  return true;
+  const days = STATUS==='unused10' ? 10 : 30;
+  const t = lastOf(s.name);          // 最后使用时间（0 = 无记录）
+  if(t > 0) return (ST.now - t) >= days*DAY;   // 有记录：按使用时间
+  const a = touchedAge(s);                      // 无记录：按"装上多久"兜底
+  return a !== null && a >= days;               // 刚装的不算，避免误伤
 }
 const HOST_COLOR={dsh:'#4f8cff',claude:'#c084fc',codex:'#35c98a',agents:'#f0a43c',antigravity:'#4fd1c5',cursor:'#a3b8cc'};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -265,13 +265,13 @@ function renderMain(){
     (FILTER==='all'||s.host===FILTER) &&
     matchesStatus(s) &&
     (!Q || (s.name+' '+s.description).toLowerCase().includes(Q.toLowerCase())));
-  const chips = [['all','全部'],['old30','30 天没改动'],['old90','90 天没改动']]
+  const chips = [['all','全部'],['unused10','10 天没用过'],['unused30','30 天没用过']]
       .map(([k,label])=>`<button class="chip ${STATUS===k?'on':''}" onclick="setStatus('${k}')">${label}</button>`).join('');
   const main = document.getElementById('main');
   main.innerHTML = `
     <div class="chips">${chips}
       <span style="color:var(--dim);font-size:11px;align-self:center;margin-left:6px">
-        "没改动" = 文件夹最后修改时间，不等于没用过
+        有使用记录按记录算；无记录时按装上多久兜底，刚装的不算
       </span></div>
     <div class="bar">
       <input id="q" placeholder="搜索 name / description" value="${esc(Q)}" style="width:280px"
@@ -473,7 +473,7 @@ def main() -> None:
         ids = ",".join(f'"{i.strip()}"' for i in pre.split(",") if i.strip())
         html = html.replace("let STATUS='all', SEL=new Set();", f"let STATUS='all', SEL=new Set([{ids}]);", 1)
     start_status = os.environ.get("SKILLHUB_STATUS")
-    if start_status in ("all", "old30", "old90"):
+    if start_status in ("all", "unused10", "unused30"):
         html = html.replace("STATUS='all'", f"STATUS='{start_status}'", 1)
     start_filter = os.environ.get("SKILLHUB_FILTER")
     if start_filter:

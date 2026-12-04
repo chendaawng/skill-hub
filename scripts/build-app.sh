@@ -18,7 +18,14 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
 cat > "$APP_DIR/Contents/MacOS/SkillHub" <<EOS
 #!/bin/bash
-exec "$VENV/bin/python" "$REPO_DIR/app.py"
+LOG="\$HOME/Library/Logs/skillhub.log"
+mkdir -p "\$(dirname "\$LOG")"
+{
+  echo "=== \$(date) launch from \$0 ==="
+  echo "PATH=\$PATH"
+  echo "PWD=\$(pwd)"
+} >> "\$LOG" 2>&1
+exec "$VENV/bin/python" "$REPO_DIR/app.py" >> "\$LOG" 2>&1
 EOS
 chmod +x "$APP_DIR/Contents/MacOS/SkillHub"
 
@@ -29,7 +36,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
 <dict>
     <key>CFBundleName</key><string>Skill Hub</string>
     <key>CFBundleDisplayName</key><string>Skill Hub</string>
-    <key>CFBundleIdentifier</key><string>io.github.skillhub.app</string>
+    <key>CFBundleIdentifier</key><string>io.github.chendaawng.skillhub</string>
     <key>CFBundleVersion</key><string>0.1</string>
     <key>CFBundleShortVersionString</key><string>0.1</string>
     <key>CFBundlePackageType</key><string>APPL</string>
