@@ -15,6 +15,25 @@ from skillhub import hits as hits_mod  # noqa: E402
 from skillhub import ops, scan  # noqa: E402
 
 
+def _decorate_app() -> None:
+    """让 python 进程显示成 Skill Hub（Dock 名称 + 图标）。"""
+    try:
+        from Foundation import NSBundle
+        from AppKit import NSApplication, NSImage, NSProcessInfo
+
+        NSProcessInfo.processInfo().setProcessName_("Skill Hub")
+        info = NSBundle.mainBundle().infoDictionary()
+        if info is not None:
+            info["CFBundleName"] = "Skill Hub"
+        icon = Path(__file__).resolve().parent / "assets" / "icon.icns"
+        if icon.exists():
+            NSApplication.sharedApplication().setApplicationIconImage_(
+                NSImage.alloc().initWithContentsOfFile_(str(icon))
+            )
+    except Exception:
+        pass
+
+
 class Api:
     # ---------- 读取 ----------
     def state(self):
@@ -340,6 +359,7 @@ window.addEventListener('pywebviewready',()=>reload());
 
 
 def main() -> None:
+    _decorate_app()
     html = HTML
     # 调试用：SKILLHUB_TAB=hits|new 直接打开某个页签
     import os

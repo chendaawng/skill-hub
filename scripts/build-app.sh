@@ -34,12 +34,17 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
     <key>CFBundleShortVersionString</key><string>0.1</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleExecutable</key><string>SkillHub</string>
+    <key>CFBundleIconFile</key><string>icon</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>LSMinimumSystemVersion</key><string>12.0</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
 PLIST
+
+if [ -f "$REPO_DIR/assets/icon.icns" ]; then
+  cp "$REPO_DIR/assets/icon.icns" "$APP_DIR/Contents/Resources/icon.icns"
+fi
 
 xattr -dr com.apple.quarantine "$APP_DIR" 2>/dev/null || true
 echo "==> 完成：$APP_DIR"

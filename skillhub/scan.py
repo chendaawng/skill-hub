@@ -15,9 +15,9 @@ DEFAULT_HOSTS = [
     ("dsh", "DeepSeek Harness", HOME / ".dsh/skills"),
     ("claude", "Claude Code", HOME / ".claude/skills"),
     ("codex", "Codex", HOME / ".codex/skills"),
-    ("agents", "共享目录", HOME / ".agents/skills"),
     ("antigravity", "Antigravity", HOME / ".gemini/config/skills"),
     ("cursor", "Cursor", HOME / ".cursor/skills"),
+    ("agents", "共享目录", HOME / ".agents/skills"),
 ]
 
 CONFIG_PATH = HOME / ".skillhub" / "config.json"
@@ -61,7 +61,11 @@ def effective_hosts() -> list[tuple[str, str, Path]]:
                 break
         else:
             hosts.append((hid, name, path))
-    return hosts
+
+    # 共享目录固定放最后
+    shared = [h for h in hosts if h[0] == "agents"]
+    rest = [h for h in hosts if h[0] != "agents"]
+    return rest + shared
 
 
 # 兼容旧代码：默认列表（测试里会被替换）
