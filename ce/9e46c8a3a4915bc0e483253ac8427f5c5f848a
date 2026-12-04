@@ -1,0 +1,14 @@
+.gitignore
+  h_96584103fc3385 6-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ce9e46c8a3a4915bc0e483253ac8427f5c5f848a",
+  "prompts": {},
+  "humans": {
+    "h_96584103fc3385": {
+      "author": "chendaawng <363400043+chendaawng@users.noreply.github.com>"
+    }
+  }
+}
