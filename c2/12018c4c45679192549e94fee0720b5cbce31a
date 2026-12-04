@@ -1,0 +1,20 @@
+README.md
+  h_96584103fc3385 69-80
+app.py
+  h_96584103fc3385 41-46,51-53,79-84,170-180,200,208-221,262,264-265,268-271,278-310,321-328,330-331,339,462-468
+skillhub/hits.py
+  h_96584103fc3385 262-287
+skillhub/ops.py
+  h_96584103fc3385 162-183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c212018c4c45679192549e94fee0720b5cbce31a",
+  "prompts": {},
+  "humans": {
+    "h_96584103fc3385": {
+      "author": "chendaawng <363400043+chendaawng@users.noreply.github.com>"
+    }
+  }
+}
