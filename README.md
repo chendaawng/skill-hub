@@ -4,6 +4,36 @@
 
 ![技能页](screenshot-skills.png)
 
+## 下载（macOS · Apple Silicon）
+
+不想配环境的话，直接下打包好的 App：
+
+**[⬇︎ 下载 Skill-Hub-0.1.0-arm64.zip](https://github.com/chendaawng/skill-hub/releases/latest)**
+
+```
+1. 解压 zip
+2. 把 Skill Hub.app 拖进「应用程序」
+3. 右键点 App → 打开 → 在弹窗里再点「打开」
+```
+
+**为什么第 3 步要右键**：这个包没有做 Apple 公证，双击会被系统拦一次。右键打开一次之后就不会再问。
+
+也可以用终端一次性解除限制：
+
+```bash
+xattr -d com.apple.quarantine "/Applications/Skill Hub.app"
+```
+
+**适用范围**
+
+| 机型 | 怎么装 |
+|---|---|
+| Apple Silicon（M1/M2/M3/M4） | ✅ 直接下载 |
+| Intel Mac | 目前没有预编译包，用下面的[源码安装](#源码安装) |
+| Windows / Linux | 源码安装（界面用 pywebview，理论上可跑，未测试） |
+
+要求 macOS 12 及以上。App 自带 Python 运行时，**不需要**预装任何依赖。
+
 ## 支持哪些宿主
 
 | 宿主 | 目录 |
@@ -79,7 +109,7 @@
 - 如果目录属于 root 或公司策略锁定：用有权限的账号运行，或 `chmod u+w`，或改用「共享目录」宿主。
 - 写失败时的提示会直接说明原因和处理方式，不会静默失败。
 
-## 安装
+## 源码安装
 
 ```bash
 git clone https://github.com/chendaawng/skill-hub.git
