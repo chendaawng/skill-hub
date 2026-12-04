@@ -4,35 +4,46 @@
 
 ![技能页](screenshot-skills.png)
 
-## 下载（macOS · Apple Silicon）
+## 安装
 
-不想配环境的话，直接下打包好的 App：
+### 方式一：一条命令（推荐，无弹窗）
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/chendaawng/skill-hub/main/scripts/install.sh | bash
+```
+
+它会：克隆仓库 → 建虚拟环境装依赖 → 把 `Skill Hub.app` 装到「应用程序」。
+
+**为什么推荐这个**：`curl` 下载的文件不带"从互联网下载"标记，装出来的 App **双击直接开，不会有任何 Gatekeeper 弹窗**。
+
+### 方式二：下载打包好的 App（macOS · Apple Silicon）
 
 **[⬇︎ 下载 Skill-Hub-0.1.0-arm64.zip](https://github.com/chendaawng/skill-hub/releases/latest)**
 
 ```
-1. 解压 zip
-2. 把 Skill Hub.app 拖进「应用程序」
-3. 右键点 App → 打开 → 在弹窗里再点「打开」
+1. 解压，把 Skill Hub.app 拖进「应用程序」
+2. 双击 → 弹出「Apple 无法验证…」→ 点「完成」
+3. 打开「系统设置 → 隐私与安全性」，滚到底部
+   点「仍要打开」→ 输入密码
+4. 再双击一次，之后永久正常
 ```
 
-**为什么第 3 步要右键**：这个包没有做 Apple 公证，双击会被系统拦一次。右键打开一次之后就不会再问。
+> ⚠️ 这个包只做了临时签名（ad-hoc），没有 Apple 公证，所以系统会拦一次。
+> macOS 27 上**没有「仍要打开」按钮**，必须去系统设置里放行，这是 Apple 的规则，不是 App 的问题。
 
-也可以用终端一次性解除限制：
+嫌麻烦可以直接撕掉标记：
 
 ```bash
 xattr -d com.apple.quarantine "/Applications/Skill Hub.app"
 ```
 
-**适用范围**
-
 | 机型 | 怎么装 |
 |---|---|
-| Apple Silicon（M1/M2/M3/M4） | ✅ 直接下载 |
-| Intel Mac | 目前没有预编译包，用下面的[源码安装](#源码安装) |
+| Apple Silicon（M1/M2/M3/M4） | ✅ 两种方式都行 |
+| Intel Mac | 没有预编译包，用方式一或[源码安装](#源码安装) |
 | Windows / Linux | 源码安装（界面用 pywebview，理论上可跑，未测试） |
 
-要求 macOS 12 及以上。App 自带 Python 运行时，**不需要**预装任何依赖。
+要求 macOS 12 及以上。下载版自带 Python 运行时，**不需要**预装任何依赖。
 
 ## 支持哪些宿主
 
