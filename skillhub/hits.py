@@ -86,6 +86,116 @@ def _recent(pattern: str, n: int = MAX_FILES) -> list[Path]:
     return files[:n]
 
 
+
+
+# ---------------- 提到也算命中 ----------------
+
+TAIL_BYTES = 3_000_000  # 只扫最近 3MB，够覆盖最近几轮对话
+
+
+def _skill_names() -> list[str]:
+    """已安装的 skill 名字，从各宿主 skills 目录里取。"""
+    from .scan import effective_hosts
+
+    names: set[str] = set()
+    for _host, _name, root in effective_hosts():
+        try:
+            for p in Path(root).iterdir():
+                if p.is_dir() and (p / "SKILL.md").exists():
+                    names.add(p.name)
+        except Exception:
+            continue
+    return sorted(names, key=len, reverse=True)
+
+
+def _read_tail_lines(path: Path, max_bytes: int = TAIL_BYTES) -> list[str]:
+    try:
+        size = path.stat().st_size
+        with open(path, "rb") as f:
+            if size > max_bytes:
+                f.seek(size - max_bytes)
+                f.readline()
+            raw = f.read()
+        return raw.decode("utf-8", "replace").splitlines()
+    except Exception:
+        return []
+
+
+def _mention_pattern(names: list[str]):
+    if not names:
+        return None
+    return re.compile(r"(?<![\w-])(" + "|".join(re.escape(n) for n in names) + r")(?![\w-])")
+
+
+def _append_mentions(hits: list[dict], paths, host: str, host_name: str, names: list[str], text_of) -> None:
+    """从助手消息里抽"提到了某个 skill"，去重到 10 分钟一桶。"""
+    pat = _mention_pattern(names)
+    if pat is None or not names:
+        return
+    seen: set[tuple[str, str, int]] = set()
+    for path in paths:
+        for line in _read_tail_lines(path):
+            if "assistant" not in line and "AgentMessage" not in line:
+                continue
+            try:
+                ev = json.loads(line)
+            except Exception:
+                continue
+            text = text_of(ev)
+            if not text:
+                continue
+            ts = _iso_ms(ev.get("timestamp"))
+            for m in pat.finditer(text):
+                bucket = ts // 600_000
+                key = (path.stem[-8:], m.group(1), bucket)
+                if key in seen:
+                    continue
+                seen.add(key)
+                hits.append({
+                    "host": host,
+                    "hostName": host_name,
+                    "skill": m.group(1),
+                    "time": ts,
+                    "session": path.stem[-8:],
+                    "event": "提到 skill",
+                    "exact": False,
+                    "mention": True,
+                })
+
+
+def _claude_text(ev: dict) -> str:
+    msg = ev.get("message") or {}
+    if msg.get("role") != "assistant":
+        return ""
+    parts = [b.get("text", "") for b in msg.get("content") or [] if isinstance(b, dict) and b.get("type") == "text"]
+    return "\n".join(parts)
+
+
+def _dsh_text(ev: dict) -> str:
+    if ev.get("role") != "assistant":
+        return ""
+    content = ev.get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(c.get("text", "") for c in content if isinstance(c, dict))
+    return ""
+
+
+def _codex_text(ev: dict) -> str:
+    payload = ev.get("payload") or {}
+    if ev.get("type") == "response_item":
+        if payload.get("type") != "message" or payload.get("role") != "assistant":
+            return ""
+        parts = [c.get("text", "") for c in payload.get("content") or [] if isinstance(c, dict)]
+        return "\n".join(parts)
+    if ev.get("type") == "event_msg":
+        item = payload.get("item") or {}
+        if item.get("type") == "AgentMessage":
+            return item.get("text") or ""
+    return ""
+
+
 # ---------------- adapters ----------------
 
 def hits_dsh() -> list[dict]:
@@ -146,6 +256,8 @@ def hits_claude() -> list[dict]:
                     "event": "调用 Skill 工具",
                     "exact": True,
                 })
+    _append_mentions(hits, _recent(os.path.expanduser("~/.claude/projects/*/*.jsonl")),
+                     "claude", "Claude", _skill_names(), _claude_text)
     return hits
 
 
@@ -187,6 +299,9 @@ def hits_codex() -> list[dict]:
                 "event": "读取 SKILL.md",
                 "exact": False,
             })
+    # 除了真读文件，助手消息里"提到"也算一次命中
+    files = _recent(os.path.expanduser("~/.codex/sessions/**/*.jsonl"))
+    _append_mentions(hits, files, "codex", "Codex", _skill_names(), _codex_text)
     return hits
 
 
