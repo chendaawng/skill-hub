@@ -259,6 +259,32 @@ def _fmt(ms: int) -> str:
     return dt.datetime.fromtimestamp(ms / 1000).strftime("%m-%d %H:%M")
 
 
+def usage_index(hits: list[dict] | None = None) -> dict:
+    """按 skill 名字汇总：最后命中时间、命中次数、出现在哪些宿主。"""
+    hs = hits if hits is not None else all_hits()
+    idx: dict[str, dict] = {}
+    for h in hs:
+        name = h.get("skill") or "?"
+        e = idx.setdefault(name, {"last": 0, "count": 0, "hosts": set()})
+        e["last"] = max(e["last"], h.get("time") or 0)
+        e["count"] += 1
+        e["hosts"].add(h.get("host") or "?")
+    return {
+        k: {"last": v["last"], "count": v["count"], "hosts": sorted(v["hosts"])}
+        for k, v in idx.items()
+    }
+
+
+def log_window(hits: list[dict] | None = None) -> dict:
+    """可查日志的时间范围（用来判断"三个月"这类档位是否可信）。"""
+    hs = hits if hits is not None else all_hits()
+    times = [h["time"] for h in hs if h.get("time")]
+    if not times:
+        return {"oldest": 0, "newest": 0, "days": 0}
+    oldest, newest = min(times), max(times)
+    return {"oldest": oldest, "newest": newest, "days": int((newest - oldest) / 86400000)}
+
+
 def stats(hits: list[dict]) -> dict:
     from collections import Counter
 

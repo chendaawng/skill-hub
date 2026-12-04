@@ -159,6 +159,28 @@ def delete_skill(skill_id: str) -> dict:
     return {"ok": True, "trash": str(dest)}
 
 
+def delete_many(skill_ids: list[str]) -> dict:
+    """批量移到回收站。返回成功/失败明细，不中断其它项。"""
+    ok, failed = [], []
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    for sid in skill_ids:
+        try:
+            item = _find(sid)
+            src = Path(item["path"])
+            # 软链只删链接本身，不动源目录
+            dest = TRASH_DIR / f"{stamp}-{item['host']}-{item['dirName']}"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if src.is_symlink():
+                src.unlink()
+                ok.append({"id": sid, "unlinked": True})
+            else:
+                shutil.move(str(src), str(dest))
+                ok.append({"id": sid, "trash": str(dest)})
+        except Exception as e:  # noqa: BLE001
+            failed.append({"id": sid, "error": str(e)})
+    return {"ok": len(failed) == 0, "deleted": ok, "failed": failed}
+
+
 def create_skill(host: str, name: str, description: str, body: str | None = None) -> dict:
     if not name or "/" in name or name.startswith("."):
         raise ValueError("名字不合法")

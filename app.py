@@ -38,10 +38,19 @@ class Api:
     # ---------- 读取 ----------
     def state(self):
         skills = scan.scan_all()
+        import time as _t
+        try:
+            us = hits_mod.usage_index()
+            win = hits_mod.log_window()
+        except Exception:
+            us, win = {}, {"days": 0}
         return {
             "skills": skills,
             "hosts": scan.hosts_summary(),
             "disabled": ops.disabled_list(),
+            "usage": us,
+            "windowDays": win.get("days", 0),
+            "now": int(_t.time() * 1000),
         }
 
     def detail(self, skill_id: str):
@@ -66,6 +75,12 @@ class Api:
             return {"ok": True, **ops.set_enabled(skill_id, enabled)}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": str(e)}
+
+    def delete_many(self, ids: list[str]):
+        try:
+            return ops.delete_many(ids)
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "deleted": [], "failed": [{"id": "-", "error": str(e)}]}
 
     def remove(self, skill_id: str):
         try:
@@ -152,6 +167,17 @@ HTML = r"""<!doctype html>
   .sheet .body pre{white-space:pre-wrap;word-break:break-word;font:12.5px/1.6 ui-monospace,Menlo,monospace;color:#cfd6e4}
   .sheet .body h2,.sheet .body h3{margin:14px 0 6px;font-size:14px}
   .sheet .body code{background:#1c212b;padding:1px 5px;border-radius:4px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .chip{padding:4px 11px;border-radius:999px;font-size:12px;border:1px solid var(--line);
+        background:#141821;color:var(--dim);cursor:pointer}
+  .chip.on{background:#20304a;border-color:#2f4a6e;color:#cfe0ff}
+  .chk{width:15px;height:15px;accent-color:var(--accent);cursor:pointer;flex-shrink:0}
+  .card.sel{border-color:#3d6fbf;background:#161d29}
+  .last{font-size:11px;color:var(--dim);display:flex;align-items:center;gap:5px;margin-top:2px}
+  .dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+  .bulk{position:fixed;left:0;right:0;bottom:0;background:#141a24;border-top:1px solid var(--line);
+        padding:10px 18px;display:none;align-items:center;gap:12px;font-size:13px}
+  .bulk.on{display:flex}
   .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d2430;border:1px solid #2d3748;
          padding:9px 16px;border-radius:9px;font-size:13px;opacity:0;transition:.25s;pointer-events:none}
   .toast.on{opacity:1}
@@ -171,6 +197,7 @@ HTML = r"""<!doctype html>
   <aside id="side"></aside>
   <main id="main"></main>
 </div>
+<div class="bulk" id="bulk"></div>
 <div class="modal" id="modal"><div class="sheet">
   <div class="head"><b id="m-title"></b><div class="spacer"></div>
     <button class="sm" onclick="closeModal()">关闭</button></div>
@@ -178,7 +205,20 @@ HTML = r"""<!doctype html>
 </div></div>
 <div class="toast" id="toast"></div>
 <script>
-let ST={skills:[],hosts:[],disabled:[]}, FILTER='all', Q='', TAB='skills', HITS=null;
+let ST={skills:[],hosts:[],disabled:[],usage:{},now:0,windowDays:0}, FILTER='all', Q='', TAB='skills', HITS=null;
+let STATUS='all', SEL=new Set();
+const DAY=86400000;
+const lastOf=n=>(ST.usage&&ST.usage[n]?ST.usage[n].last:0)||0;
+const ageDays=n=>{const t=lastOf(n); return t?Math.floor((ST.now-t)/DAY):null;};
+const fmtDate=ms=>{const d=new Date(ms); return `${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+function matchesStatus(s){
+  const t=lastOf(s.name);
+  if(STATUS==='all') return true;
+  if(STATUS==='never') return t===0;
+  if(STATUS==='stale10') return t>0 && (ST.now-t)>=10*DAY;
+  if(STATUS==='stale30') return t>0 && (ST.now-t)>=30*DAY;
+  return true;
+}
 const HOST_COLOR={dsh:'#4f8cff',claude:'#c084fc',codex:'#35c98a',agents:'#f0a43c',antigravity:'#4fd1c5',cursor:'#a3b8cc'};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -219,15 +259,55 @@ function renderMain(){
   if(TAB==='new') return renderNew();
   const list = ST.skills.filter(s =>
     (FILTER==='all'||s.host===FILTER) &&
+    matchesStatus(s) &&
     (!Q || (s.name+' '+s.description).toLowerCase().includes(Q.toLowerCase())));
+  const chips = [['all','全部'],['stale10','10 天未使用'],['stale30','30 天未使用'],['never','从未命中']]
+      .map(([k,label])=>`<button class="chip ${STATUS===k?'on':''}" onclick="setStatus('${k}')">${label}</button>`).join('');
   const main = document.getElementById('main');
   main.innerHTML = `
+    <div class="chips">${chips}
+      <span style="color:var(--dim);font-size:11px;align-self:center;margin-left:6px">
+        日志覆盖 ${ST.windowDays} 天 · "从未命中"= 查不到记录，不等于没用过
+      </span></div>
     <div class="bar">
       <input id="q" placeholder="搜索 name / description" value="${esc(Q)}" style="width:280px"
              oninput="Q=this.value;renderMain()">
       <span style="color:var(--dim);font-size:12px">${list.length} 个</span>
     </div>
     ${list.length? `<div class="grid">${list.map(card).join('')}</div>` : '<div class="empty">没有匹配的 skill</div>'}`;
+  renderBulk();
+}
+
+function setStatus(k){ STATUS=k; SEL.clear(); renderMain(); }
+
+function toggleSel(id, on, name){
+  on ? SEL.add(id) : SEL.delete(id);
+  const card=document.getElementById('card-'+id);
+  if(card) card.classList.toggle('sel', on);
+  renderBulk();
+}
+
+function renderBulk(){
+  const bar=document.getElementById('bulk');
+  if(!SEL.size){ bar.classList.remove('on'); bar.innerHTML=''; return; }
+  const names=[...SEL].map(id=>id.split(':').slice(1).join(':'));
+  bar.classList.add('on');
+  bar.innerHTML=`<span>已选 <b>${SEL.size}</b> 个</span>
+    <span style="color:var(--dim);font-size:12px;max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+      ${esc(names.slice(0,6).join('、'))}${names.length>6?' …':''}</span>
+    <div class="spacer"></div>
+    <button onclick="SEL.clear();renderMain()">取消</button>
+    <button class="primary" style="background:#c0392b;border-color:#c0392b" onclick="bulkDelete()">移到回收站</button>`;
+}
+
+async function bulkDelete(){
+  const ids=[...SEL];
+  const names=ids.map(id=>id.split(':').slice(1).join(':'));
+  if(!confirm(`将把 ${ids.length} 个 skill 移到回收站（可恢复）？\n\n${names.slice(0,15).join('\n')}${names.length>15?'\n…':''}`)) return;
+  const r=await window.pywebview.api.delete_many(ids);
+  const okN=(r.deleted||[]).length, badN=(r.failed||[]).length;
+  toast(`已删除 ${okN} 个${badN?`，失败 ${badN} 个`:''}`, badN>0);
+  SEL.clear(); HITS=null; await reload();
 }
 
 function card(s){
@@ -238,8 +318,17 @@ function card(s){
   const copyBtn = others.length
       ? `<button class="sm" onclick="copyTo('${s.id}')">复制到</button>`
       : `<button class="sm" disabled title="没有其他可写宿主">复制到</button>`;
-  return `<div class="card">
+  const t = lastOf(s.name);
+  const age = ageDays(s.name);
+  const lastLine = t
+    ? `<div class="last"><i class="dot" style="background:${age>30?'#f0a43c':(age>10?'#8b94a7':'#35c98a')}"></i>
+         最后命中 ${fmtDate(t)}（${age} 天前）${(ST.usage[s.name]||{}).count?`· ${ST.usage[s.name].count} 次`:''}</div>`
+    : `<div class="last"><i class="dot" style="background:#3a4152"></i>无使用记录</div>`;
+  const sel = SEL.has(s.id);
+  return `<div class="card ${sel?'sel':''}" id="card-${s.id}">
     <div class="top">
+      <input type="checkbox" class="chk" ${s.isSystem?'disabled title="内置 skill 不可删"':''}
+             ${sel?'checked':''} onchange="toggleSel('${s.id}',this.checked)">
       <i style="width:7px;height:7px;border-radius:2px;background:${HOST_COLOR[s.host]||'#666'}"></i>
       <span class="name" title="${esc(s.name)}">${esc(s.name)}</span>
       ${s.isLink?'<span class="badge link">链接</span>':''}
@@ -247,6 +336,7 @@ function card(s){
       ${s.alsoIn.length?`<span class="badge">+${s.alsoIn.length}</span>`:''}
     </div>
     <div class="desc">${esc(s.description)||'<i>无描述</i>'}</div>
+    ${lastLine}
     <div class="acts">
       <button class="sm" onclick="detail('${s.id}')">详情</button>
       <select id="sel-${s.id}" class="sm" style="padding:4px 6px;font-size:12px">${opts}</select>
@@ -369,6 +459,13 @@ def main() -> None:
         html = html.replace("TAB='skills'", f"TAB='{start_tab}'", 1)
         html = html.replace('<button class="tab on" id="t-skills"', '<button class="tab" id="t-skills"')
         html = html.replace(f'<button class="tab" id="t-{start_tab}"', f'<button class="tab on" id="t-{start_tab}"')
+    pre = os.environ.get("SKILLHUB_PRESELECT")
+    if pre:
+        ids = ",".join(f'"{i.strip()}"' for i in pre.split(",") if i.strip())
+        html = html.replace("let STATUS='all', SEL=new Set();", f"let STATUS='all', SEL=new Set([{ids}]);", 1)
+    start_status = os.environ.get("SKILLHUB_STATUS")
+    if start_status in ("all", "stale10", "stale30", "never"):
+        html = html.replace("STATUS='all'", f"STATUS='{start_status}'", 1)
     start_filter = os.environ.get("SKILLHUB_FILTER")
     if start_filter:
         html = html.replace("FILTER='all'", f"FILTER='{start_filter}'", 1)
