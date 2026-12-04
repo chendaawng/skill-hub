@@ -18,7 +18,7 @@ curl -fsSL https://raw.githubusercontent.com/chendaawng/skill-hub/main/scripts/i
 
 ### 方式二：下载打包好的 App（macOS · Apple Silicon）
 
-**[⬇︎ 下载 Skill-Hub-0.1.0-arm64.zip](https://github.com/chendaawng/skill-hub/releases/latest)**
+**[⬇︎ 下载最新版（arm64）](https://github.com/chendaawng/skill-hub/releases/latest)**
 
 ```
 1. 解压，把 Skill Hub.app 拖进「应用程序」

@@ -37,8 +37,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>Skill Hub</string>
     <key>CFBundleDisplayName</key><string>Skill Hub</string>
     <key>CFBundleIdentifier</key><string>io.github.chendaawng.skillhub</string>
-    <key>CFBundleVersion</key><string>0.1</string>
-    <key>CFBundleShortVersionString</key><string>0.1</string>
+    <key>CFBundleVersion</key><string>0.2</string>
+    <key>CFBundleShortVersionString</key><string>0.2</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleExecutable</key><string>SkillHub</string>
     <key>CFBundleIconFile</key><string>icon</string>
